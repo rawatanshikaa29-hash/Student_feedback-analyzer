@@ -11,9 +11,8 @@ from datetime import datetime, timedelta
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-import matplotlib.pyplot as plt
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
-from wordcloud import WordCloud, STOPWORDS
+from collections import Counter
 
 DB_PATH = "feedback.db"
 
@@ -342,16 +341,18 @@ def page_dashboard():
         st.plotly_chart(px.line(trend, x="Date", y="Avg Score", markers=True,
                                 title="Sentiment Trend Over Time"), width="stretch")
 
-    # word cloud
-    st.subheader("☁️ Word Cloud")
-    all_text = " ".join(fb["feedback_text"].astype(str))
-    stop = set(STOPWORDS) | {"is", "are", "very", "also", "bit", "hai", "ka", "ki", "ke", "nothing"}
-    if all_text.strip():
-        wc = WordCloud(width=900, height=350, background_color="white", stopwords=stop).generate(all_text)
-        fig, ax = plt.subplots(figsize=(10, 4))
-        ax.imshow(wc, interpolation="bilinear")
-        ax.axis("off")
-        st.pyplot(fig)
+    # most used words (simple replacement for word cloud, no extra library needed)
+    st.subheader("🔤 Most Used Words")
+    stop = {"is", "are", "the", "and", "a", "an", "to", "of", "in", "it", "this", "that", "very", "also",
+            "but", "for", "on", "with", "was", "were", "be", "i", "my", "we", "our", "so", "too", "not",
+            "hai", "ka", "ki", "ke", "me", "at", "as", "all", "every", "year", "only", "few", "many",
+            "are", "have", "has", "had", "do", "does", "no", "can", "just", "from", "they", "them"}
+    words = re.findall(r"[a-zA-Z']{3,}", " ".join(fb["feedback_text"].astype(str)).lower())
+    top = Counter(w for w in words if w not in stop).most_common(15)
+    if top:
+        wdf = pd.DataFrame(top, columns=["Word", "Count"]).sort_values("Count")
+        st.plotly_chart(px.bar(wdf, x="Count", y="Word", orientation="h", title="Top 15 words in feedback"),
+                        width="stretch")
 
     # top negative
     st.subheader("🔴 Most Negative Feedback")
@@ -426,9 +427,9 @@ def page_about():
 - Finds sentiment using VADER (Positive / Neutral / Negative)
 - Aspect-based analysis: Teaching, Fees, Hostel, Placement, Canteen, Infrastructure, Exams, Administration
 - Stores everything in an SQLite database
-- Dashboard: KPIs, pie chart, aspect chart, trend, word cloud, auto insights
+- Dashboard: KPIs, pie chart, aspect chart, trend, top words chart, auto insights
 
-**Tech:** Python, Streamlit, Pandas, SQLite, VADER, Plotly, WordCloud
+**Tech:** Python, Streamlit, Pandas, SQLite, VADER, Plotly
 """)
 
 
